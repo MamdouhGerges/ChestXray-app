@@ -17,7 +17,7 @@ from flask import Flask, request, jsonify, render_template
 app = Flask(__name__)
 
 DEVICE      = "cuda" if torch.cuda.is_available() else "cpu"
-MODEL_PATH  = "/home/yami/Desktop/ChestXray-Project/models/best_model_v2.pth"
+MODEL_PATH  = "best_model_v2.pth"
 CLASS_NAMES = ["NORMAL", "PNEUMONIA"]
 
 def load_model():
