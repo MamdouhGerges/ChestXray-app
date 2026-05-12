@@ -1,0 +1,663 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PneumoDetect — Chest X-Ray Analysis</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@latest/tabler-icons.min.css">
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+:root {
+  --navy:    #0b1527;
+  --navy2:   #0f1f38;
+  --navy3:   #1e2d4a;
+  --blue:    #1d4ed8;
+  --blue2:   #2563eb;
+  --text1:   #e2e8f0;
+  --text2:   #94a3b8;
+  --text3:   #475569;
+  --border:  #1e2d4a;
+  --red:     #ef4444;
+  --green:   #22c55e;
+  --yellow:  #eab308;
+  --orange:  #f97316;
+}
+
+body {
+  background: #070d1a;
+  color: var(--text1);
+  font-family: 'Segoe UI', system-ui, sans-serif;
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
+
+/* ===== NAV ===== */
+nav {
+  background: var(--navy);
+  border-bottom: 0.5px solid var(--border);
+  padding: 0 28px;
+  height: 52px;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  position: sticky;
+  top: 0;
+  z-index: 100;
+}
+.nav-logo { display: flex; align-items: center; gap: 10px; }
+.nav-logo .icon-box {
+  width: 30px; height: 30px;
+  background: var(--blue);
+  border-radius: 7px;
+  display: flex; align-items: center; justify-content: center;
+}
+.nav-logo .app-name { font-size: 14px; font-weight: 500; color: var(--text1); }
+.nav-logo .version {
+  font-size: 10px;
+  background: var(--navy3);
+  color: #60a5fa;
+  padding: 2px 8px;
+  border-radius: 10px;
+  margin-left: 4px;
+}
+.nav-right { margin-left: auto; display: flex; align-items: center; gap: 8px; }
+.nav-pill {
+  font-size: 11px;
+  padding: 4px 12px;
+  border-radius: 20px;
+  border: 0.5px solid var(--navy3);
+  color: #60a5fa;
+  background: #0f2040;
+  display: flex; align-items: center; gap: 5px;
+}
+.nav-pill.ready {
+  color: #4ade80;
+  border-color: #14532d;
+  background: #0d1f0d;
+}
+
+/* ===== LAYOUT ===== */
+.page {
+  display: grid;
+  grid-template-columns: 300px 1fr;
+  flex: 1;
+  min-height: calc(100vh - 52px);
+}
+
+/* ===== SIDEBAR ===== */
+.sidebar {
+  background: var(--navy);
+  border-right: 0.5px solid var(--border);
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.sec-label {
+  font-size: 10px;
+  font-weight: 600;
+  color: var(--text3);
+  letter-spacing: 0.8px;
+  text-transform: uppercase;
+  margin-bottom: 8px;
+}
+
+/* Upload zone */
+.upload-zone {
+  border: 1.5px dashed var(--navy3);
+  border-radius: 10px;
+  padding: 24px 16px;
+  text-align: center;
+  background: var(--navy2);
+  cursor: pointer;
+  transition: border-color 0.2s, background 0.2s;
+}
+.upload-zone:hover { border-color: var(--blue); background: #122040; }
+.upload-zone.dragover { border-color: var(--blue2); background: #122040; }
+.upload-zone i { font-size: 30px; color: var(--text3); display: block; margin-bottom: 10px; }
+.upload-zone .uz-title { font-size: 13px; color: var(--text2); }
+.upload-zone .uz-sub   { font-size: 11px; color: var(--text3); margin-top: 3px; }
+.upload-zone .uz-link  { color: var(--blue2); font-size: 11px; margin-top: 8px; display: block; }
+#file-input { display: none; }
+
+/* X-Ray thumb */
+.xray-thumb {
+  background: #000;
+  border-radius: 10px;
+  border: 0.5px solid var(--border);
+  height: 185px;
+  display: flex; align-items: center; justify-content: center;
+  position: relative;
+  overflow: hidden;
+}
+.corner {
+  position: absolute;
+  width: 14px; height: 14px;
+  border-color: var(--blue);
+  border-style: solid;
+  opacity: 0.5;
+}
+.tl { top: 8px; left: 8px;   border-width: 1.5px 0 0 1.5px; }
+.tr { top: 8px; right: 8px;  border-width: 1.5px 1.5px 0 0; }
+.bl { bottom: 8px; left: 8px;  border-width: 0 0 1.5px 1.5px; }
+.br { bottom: 8px; right: 8px; border-width: 0 1.5px 1.5px 0; }
+#thumb-img {
+  max-width: 100%; max-height: 100%;
+  object-fit: contain;
+  display: none;
+}
+.thumb-placeholder { opacity: 0.4; }
+.file-badge {
+  position: absolute;
+  bottom: 8px; left: 50%; transform: translateX(-50%);
+  background: rgba(0,0,0,0.75);
+  color: var(--text2);
+  font-size: 10px;
+  padding: 3px 10px;
+  border-radius: 10px;
+  white-space: nowrap;
+  display: none;
+}
+
+/* Model info */
+.model-table {
+  background: var(--navy2);
+  border: 0.5px solid var(--border);
+  border-radius: 10px;
+  overflow: hidden;
+}
+.model-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 8px 14px;
+  border-bottom: 0.5px solid var(--navy3);
+  font-size: 12px;
+}
+.model-row:last-child { border-bottom: none; }
+.model-row .k { color: var(--text3); }
+.model-row .v { color: #93c5fd; font-weight: 500; }
+
+/* Run btn */
+.run-btn {
+  background: var(--blue);
+  color: white;
+  border: none;
+  border-radius: 9px;
+  padding: 11px;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  display: flex; align-items: center; justify-content: center; gap: 8px;
+  width: 100%;
+  margin-top: auto;
+  transition: background 0.2s;
+}
+.run-btn:hover:not(:disabled) { background: var(--blue2); }
+.run-btn:disabled { background: #1e3a5f; color: var(--text3); cursor: not-allowed; }
+
+/* ===== CONTENT ===== */
+.content {
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  overflow-y: auto;
+}
+
+/* Empty state */
+.empty-state {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  color: var(--text3);
+  text-align: center;
+  gap: 12px;
+}
+.empty-state i { font-size: 56px; opacity: 0.3; }
+.empty-state h2 { font-size: 16px; font-weight: 400; color: var(--text2); }
+.empty-state p { font-size: 13px; max-width: 300px; line-height: 1.6; }
+
+/* Loading */
+.loading-state {
+  display: none;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  color: var(--text2);
+}
+.spinner {
+  width: 44px; height: 44px;
+  border: 3px solid var(--navy3);
+  border-top-color: var(--blue);
+  border-radius: 50%;
+  animation: spin 0.8s linear infinite;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+.loading-state p { font-size: 14px; }
+
+/* Results */
+.results { display: none; flex-direction: column; gap: 16px; }
+
+/* Result banner */
+.result-banner {
+  border-radius: 10px;
+  padding: 16px 20px;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  border: 0.5px solid;
+}
+.result-banner.normal   { background: #0d1f0d; border-color: #14532d; }
+.result-banner.pneumonia{ background: #1a0a0a; border-color: #7f1d1d; }
+.result-dot { width: 12px; height: 12px; border-radius: 50%; flex-shrink: 0; }
+.dot-normal    { background: var(--green); box-shadow: 0 0 8px #22c55e55; }
+.dot-pneumonia { background: var(--red);   box-shadow: 0 0 8px #ef444455; }
+.result-label { font-size: 20px; font-weight: 500; }
+.result-sub   { font-size: 12px; margin-top: 2px; opacity: 0.7; }
+.result-conf  { margin-left: auto; text-align: right; }
+.result-conf .pct { font-size: 34px; font-weight: 500; line-height: 1; }
+.result-conf .lbl { font-size: 11px; margin-top: 2px; opacity: 0.6; }
+.normal   .result-label, .normal   .result-conf .pct { color: #86efac; }
+.pneumonia .result-label, .pneumonia .result-conf .pct { color: #fca5a5; }
+
+/* Metric cards */
+.metrics-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 10px;
+}
+.metric-card {
+  background: var(--navy);
+  border: 0.5px solid var(--border);
+  border-radius: 10px;
+  padding: 14px;
+}
+.metric-card .mi { font-size: 18px; margin-bottom: 6px; }
+.metric-card .mv { font-size: 22px; font-weight: 500; color: var(--text1); }
+.metric-card .ml { font-size: 11px; color: var(--text3); margin-top: 3px; }
+
+/* Images row */
+.images-row { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+
+.img-panel {
+  background: var(--navy);
+  border: 0.5px solid var(--border);
+  border-radius: 10px;
+  overflow: hidden;
+}
+.panel-header {
+  padding: 10px 14px;
+  border-bottom: 0.5px solid var(--border);
+  display: flex; align-items: center; gap: 8px;
+  font-size: 12px; color: var(--text3);
+}
+.panel-header i { font-size: 15px; }
+.panel-tag {
+  margin-left: auto;
+  font-size: 10px;
+  padding: 2px 8px;
+  border-radius: 10px;
+}
+.tag-blue { background: var(--navy3); color: #60a5fa; }
+.tag-red  { background: #450a0a; color: #fca5a5; }
+
+.panel-img {
+  background: #000;
+  height: 200px;
+  display: flex; align-items: center; justify-content: center;
+  overflow: hidden;
+}
+.panel-img img { max-width: 100%; max-height: 100%; object-fit: contain; display: none; }
+
+.panel-footer { padding: 12px 14px; }
+.prob-row { margin-bottom: 10px; }
+.prob-row:last-child { margin-bottom: 0; }
+.prob-header { display: flex; justify-content: space-between; font-size: 12px; color: var(--text3); margin-bottom: 5px; }
+.prob-header .pname { color: var(--text2); }
+.prob-track { height: 5px; background: var(--navy3); border-radius: 3px; overflow: hidden; }
+.prob-fill { height: 100%; border-radius: 3px; width: 0%; transition: width 1s ease; }
+.fill-red   { background: var(--red); }
+.fill-green { background: var(--green); }
+
+.cam-legend {
+  display: flex; align-items: center; gap: 12px;
+  padding: 10px 14px;
+}
+.legend-item {
+  display: flex; align-items: center; gap: 5px;
+  font-size: 11px; color: var(--text3);
+}
+.legend-dot { width: 8px; height: 8px; border-radius: 2px; flex-shrink: 0; }
+.cam-note { margin-left: auto; font-size: 11px; color: var(--text3); font-style: italic; }
+
+/* Warning */
+.warn-bar {
+  background: #1c1200;
+  border: 0.5px solid #451a03;
+  border-radius: 10px;
+  padding: 12px 16px;
+  display: flex; align-items: center; gap: 10px;
+  font-size: 12px; color: #92400e;
+}
+.warn-bar i { font-size: 16px; color: #d97706; flex-shrink: 0; }
+
+/* Error */
+.error-bar {
+  display: none;
+  background: #1a0a0a;
+  border: 0.5px solid #7f1d1d;
+  border-radius: 10px;
+  padding: 12px 16px;
+  font-size: 13px;
+  color: #fca5a5;
+  align-items: center;
+  gap: 10px;
+}
+.error-bar i { font-size: 16px; flex-shrink: 0; }
+</style>
+</head>
+<body>
+
+<!-- NAV -->
+<nav>
+  <div class="nav-logo">
+    <div class="icon-box">
+      <i class="ti ti-lungs" style="font-size:17px;color:#93c5fd"></i>
+    </div>
+    <span class="app-name">PneumoDetect</span>
+    <span class="version">v1.0</span>
+  </div>
+  <div class="nav-right">
+    <span class="nav-pill"><i class="ti ti-cpu"></i> ResNet50</span>
+    <span class="nav-pill"><i class="ti ti-eye"></i> Grad-CAM</span>
+    <span class="nav-pill ready"><i class="ti ti-circle-filled" style="font-size:8px"></i> Model ready · {{ device }}</span>
+  </div>
+</nav>
+
+<!-- PAGE -->
+<div class="page">
+
+  <!-- SIDEBAR -->
+  <div class="sidebar">
+
+    <div>
+      <div class="sec-label">Input Image</div>
+      <div class="upload-zone" id="drop-zone" onclick="document.getElementById('file-input').click()">
+        <i class="ti ti-cloud-upload"></i>
+        <div class="uz-title">Drop X-Ray here</div>
+        <div class="uz-sub">JPG · PNG · BMP</div>
+        <span class="uz-link">or browse files</span>
+      </div>
+      <input type="file" id="file-input" accept="image/*">
+    </div>
+
+    <div class="xray-thumb">
+      <div class="corner tl"></div>
+      <div class="corner tr"></div>
+      <div class="corner bl"></div>
+      <div class="corner br"></div>
+      <svg class="thumb-placeholder" width="100" height="120" viewBox="0 0 110 130">
+        <ellipse cx="55" cy="65" rx="48" ry="58" fill="none" stroke="#222" stroke-width="1.5"/>
+        <ellipse cx="35" cy="65" rx="20" ry="34" fill="#0d0d0d" stroke="#2a2a2a" stroke-width="0.8"/>
+        <ellipse cx="75" cy="65" rx="20" ry="34" fill="#0d0d0d" stroke="#2a2a2a" stroke-width="0.8"/>
+        <line x1="55" y1="18" x2="55" y2="108" stroke="#2a2a2a" stroke-width="2"/>
+        <ellipse cx="55" cy="62" rx="9" ry="13" fill="#111" stroke="#333" stroke-width="0.5"/>
+      </svg>
+      <img id="thumb-img" alt="Preview">
+      <div class="file-badge" id="file-badge"></div>
+    </div>
+
+    <div>
+      <div class="sec-label">Model Config</div>
+      <div class="model-table">
+        <div class="model-row"><span class="k">Architecture</span><span class="v">ResNet50</span></div>
+        <div class="model-row"><span class="k">Input size</span><span class="v">224 × 224</span></div>
+        <div class="model-row"><span class="k">Classes</span><span class="v">Normal · Pneumonia</span></div>
+        <div class="model-row"><span class="k">Threshold</span><span class="v">0.9167</span></div>
+        <div class="model-row"><span class="k">AUC</span><span class="v">0.976</span></div>
+        <div class="model-row"><span class="k">Sensitivity</span><span class="v">96.4%</span></div>
+        <div class="model-row"><span class="k">Device</span><span class="v">{{ device }}</span></div>
+      </div>
+    </div>
+
+    <button class="run-btn" id="run-btn" onclick="analyze()" disabled>
+      <i class="ti ti-microscope"></i>
+      Run Analysis
+    </button>
+
+  </div>
+
+  <!-- CONTENT -->
+  <div class="content" id="content">
+
+    <!-- Empty state -->
+    <div class="empty-state" id="empty-state">
+      <i class="ti ti-lungs"></i>
+      <h2>No image selected</h2>
+      <p>Upload a chest X-ray image from the sidebar to start the analysis.</p>
+    </div>
+
+    <!-- Loading -->
+    <div class="loading-state" id="loading-state">
+      <div class="spinner"></div>
+      <p>Analyzing X-Ray with ResNet50...</p>
+    </div>
+
+    <!-- Error -->
+    <div class="error-bar" id="error-bar">
+      <i class="ti ti-alert-circle"></i>
+      <span id="error-msg"></span>
+    </div>
+
+    <!-- Results -->
+    <div class="results" id="results">
+
+      <!-- Banner -->
+      <div class="result-banner" id="result-banner">
+        <div class="result-dot" id="result-dot"></div>
+        <div>
+          <div class="result-label" id="result-label">—</div>
+          <div class="result-sub"  id="result-sub">—</div>
+        </div>
+        <div class="result-conf">
+          <div class="pct" id="result-pct">—</div>
+          <div class="lbl">Confidence</div>
+        </div>
+      </div>
+
+      <!-- Metrics -->
+      <div class="metrics-grid">
+        <div class="metric-card">
+          <div class="mi"><i class="ti ti-chart-area-line" style="color:#3b82f6"></i></div>
+          <div class="mv">0.976</div>
+          <div class="ml">AUC Score</div>
+        </div>
+        <div class="metric-card">
+          <div class="mi"><i class="ti ti-activity" style="color:#22c55e"></i></div>
+          <div class="mv">96.4%</div>
+          <div class="ml">Sensitivity</div>
+        </div>
+        <div class="metric-card">
+          <div class="mi"><i class="ti ti-shield-check" style="color:#a78bfa"></i></div>
+          <div class="mv">90.2%</div>
+          <div class="ml">Specificity</div>
+        </div>
+        <div class="metric-card">
+          <div class="mi"><i class="ti ti-target" style="color:#f59e0b"></i></div>
+          <div class="mv">91.8%</div>
+          <div class="ml">Accuracy</div>
+        </div>
+      </div>
+
+      <!-- Images -->
+      <div class="images-row">
+
+        <div class="img-panel">
+          <div class="panel-header">
+            <i class="ti ti-photo"></i>
+            Original X-Ray
+            <span class="panel-tag tag-blue">224×224</span>
+          </div>
+          <div class="panel-img">
+            <img id="orig-img" alt="Original">
+          </div>
+          <div class="panel-footer">
+            <div class="prob-row">
+              <div class="prob-header"><span class="pname">Pneumonia</span><span id="pneumo-pct">—</span></div>
+              <div class="prob-track"><div class="prob-fill fill-red" id="pneumo-bar"></div></div>
+            </div>
+            <div class="prob-row">
+              <div class="prob-header"><span class="pname">Normal</span><span id="normal-pct">—</span></div>
+              <div class="prob-track"><div class="prob-fill fill-green" id="normal-bar"></div></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="img-panel">
+          <div class="panel-header">
+            <i class="ti ti-flame"></i>
+            Grad-CAM Heatmap
+            <span class="panel-tag tag-red">layer4</span>
+          </div>
+          <div class="panel-img">
+            <img id="cam-img" alt="Grad-CAM">
+          </div>
+          <div class="cam-legend">
+            <div class="legend-item"><div class="legend-dot" style="background:#ef4444"></div> High</div>
+            <div class="legend-item"><div class="legend-dot" style="background:#eab308"></div> Medium</div>
+            <div class="legend-item"><div class="legend-dot" style="background:#1d4ed8"></div> Low</div>
+            <span class="cam-note" id="cam-note">—</span>
+          </div>
+        </div>
+
+      </div>
+
+      <div class="warn-bar">
+        <i class="ti ti-alert-triangle"></i>
+        For research purposes only. Not a substitute for professional medical diagnosis. Always consult a qualified radiologist.
+      </div>
+
+    </div>
+  </div>
+</div>
+
+<script>
+let selectedFile = null;
+
+// Drag & Drop
+const dropZone = document.getElementById('drop-zone');
+dropZone.addEventListener('dragover', e => { e.preventDefault(); dropZone.classList.add('dragover'); });
+dropZone.addEventListener('dragleave', () => dropZone.classList.remove('dragover'));
+dropZone.addEventListener('drop', e => {
+  e.preventDefault();
+  dropZone.classList.remove('dragover');
+  if (e.dataTransfer.files[0]) handleFile(e.dataTransfer.files[0]);
+});
+document.getElementById('file-input').addEventListener('change', e => {
+  if (e.target.files[0]) handleFile(e.target.files[0]);
+});
+
+function handleFile(file) {
+  selectedFile = file;
+
+  // Show thumb
+  const reader = new FileReader();
+  reader.onload = e => {
+    const thumb = document.getElementById('thumb-img');
+    thumb.src = e.target.result;
+    thumb.style.display = 'block';
+    document.querySelector('.thumb-placeholder').style.display = 'none';
+  };
+  reader.readAsDataURL(file);
+
+  // File badge
+  const badge = document.getElementById('file-badge');
+  badge.textContent = file.name + ' · ' + (file.size / 1024).toFixed(0) + ' KB';
+  badge.style.display = 'block';
+
+  // Enable btn
+  document.getElementById('run-btn').disabled = false;
+  document.getElementById('error-bar').style.display = 'none';
+
+  // Show empty state
+  document.getElementById('empty-state').style.display = 'flex';
+  document.getElementById('results').style.display = 'none';
+}
+
+async function analyze() {
+  if (!selectedFile) return;
+
+  // UI states
+  document.getElementById('empty-state').style.display  = 'none';
+  document.getElementById('loading-state').style.display = 'flex';
+  document.getElementById('results').style.display       = 'none';
+  document.getElementById('error-bar').style.display     = 'none';
+  document.getElementById('run-btn').disabled = true;
+
+  const formData = new FormData();
+  formData.append('file', selectedFile);
+
+  try {
+    const response = await fetch('/predict', { method: 'POST', body: formData });
+    const data = await response.json();
+    if (data.error) throw new Error(data.error);
+    renderResults(data);
+  } catch (err) {
+    document.getElementById('loading-state').style.display = 'none';
+    const errBar = document.getElementById('error-bar');
+    document.getElementById('error-msg').textContent = '❌ ' + err.message;
+    errBar.style.display = 'flex';
+    document.getElementById('run-btn').disabled = false;
+  }
+}
+
+function renderResults(data) {
+  const isPneumonia = data.prediction === 'PNEUMONIA';
+
+  // Banner
+  const banner = document.getElementById('result-banner');
+  banner.className = 'result-banner ' + (isPneumonia ? 'pneumonia' : 'normal');
+  document.getElementById('result-dot').className   = 'result-dot ' + (isPneumonia ? 'dot-pneumonia' : 'dot-normal');
+  document.getElementById('result-label').textContent = data.prediction + ' detected';
+  document.getElementById('result-sub').textContent   = isPneumonia
+    ? 'High confidence — radiologist review recommended'
+    : 'No signs of pneumonia detected';
+  document.getElementById('result-pct').textContent   = data.confidence + '%';
+
+  // Probability bars
+  document.getElementById('pneumo-pct').textContent = data.pneumo_prob + '%';
+  document.getElementById('normal-pct').textContent = data.normal_prob + '%';
+  setTimeout(() => {
+    document.getElementById('pneumo-bar').style.width = data.pneumo_prob + '%';
+    document.getElementById('normal-bar').style.width = data.normal_prob + '%';
+  }, 100);
+
+  // Images
+  const origImg = document.getElementById('orig-img');
+  origImg.src = 'data:image/jpeg;base64,' + data.original;
+  origImg.style.display = 'block';
+
+  const camImg = document.getElementById('cam-img');
+  camImg.src = 'data:image/jpeg;base64,' + data.gradcam;
+  camImg.style.display = 'block';
+
+  document.getElementById('cam-note').textContent = isPneumonia
+    ? 'Focusing on affected lung regions'
+    : 'Attention evenly distributed';
+
+  // Show results
+  document.getElementById('loading-state').style.display = 'none';
+  document.getElementById('results').style.display = 'flex';
+  document.getElementById('run-btn').disabled = false;
+}
+</script>
+</body>
+</html>
